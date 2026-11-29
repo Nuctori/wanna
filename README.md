@@ -17,8 +17,8 @@ wanna 是给编码 Agent 和维护者用的只读命令行工具。它比较改�
 需要 Node.js 22 或更新版本。下载或克隆本仓库，在 wanna 的源码目录运行：
 
 ```sh
-npm ci --ignore-scripts
-npm pack
+npm ci --ignore-scripts &&
+npm pack &&
 npm install --global ./wanna-intent-1.0.0.tgz
 ```
 
@@ -43,6 +43,7 @@ npm install --global ./wanna-intent-1.0.0.tgz
 ```powershell
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('wanna-demo-' + [guid]::NewGuid())
 $created = New-Item -ItemType Directory -Path $scratch -ErrorAction Stop
+$demoFailed = $false
 try {
     $demo = Join-Path $created.FullName 'project'
     New-Item -ItemType Directory -Path $demo -ErrorAction Stop | Out-Null
@@ -56,8 +57,16 @@ try {
     'function example() { return 2; }' | Set-Content -LiteralPath $source -Encoding utf8 -ErrorAction Stop
     wanna check --root $demo --compare $baseline --summary
     if ($LASTEXITCODE -ne 0) { throw "wanna check failed (exit $LASTEXITCODE)" }
+} catch {
+    $demoFailed = $true
+    throw
 } finally {
-    Remove-Item -LiteralPath $created.FullName -Recurse -Force -ErrorAction Stop
+    try {
+        Remove-Item -LiteralPath $created.FullName -Recurse -Force -ErrorAction Stop
+    } catch {
+        if (-not $demoFailed) { throw }
+        Write-Warning "清理临时目录失败（$($created.FullName)）：$($_.Exception.Message)" -WarningAction Continue
+    }
 }
 ```
 
