@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Diagnostic",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "code",
+    "reason",
+    "severity",
+    "subject",
+    "refs",
+    "facts",
+    "missing",
+    "nextAction",
+    "askUser"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "code": {
+      "type": "string",
+      "enum": [
+        "E001",
+        "E002",
+        "W100",
+        "W110",
+        "W200",
+        "W210",
+        "W300",
+        "W400"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "info",
+        "warning",
+        "error"
+      ]
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "nextAction": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "askUser": {
+      "type": "boolean"
+    },
+    "type": {
+      "const": "Diagnostic"
+    },
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "project": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  }
+}

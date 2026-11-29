@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Receipt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "project",
+    "id",
+    "provider",
+    "evidenceRef",
+    "subject",
+    "scope",
+    "inputs",
+    "outcome",
+    "artifactRef"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "project": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "provider": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "evidenceRef": {
+      "$ref": "#/$defs/ref"
+    },
+    "subject": {
+      "$ref": "#/$defs/ref"
+    },
+    "scope": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "digest"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/ref"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "inconclusive"
+      ]
+    },
+    "artifactRef": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "type": {
+      "const": "Receipt"
+    },
+    "counterexample": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  },
+  "$defs": {
+    "ref": {
+      "type": "string",
+      "pattern": "^@(?!(?:__proto__|prototype|constructor)(?:\\.|(?![\\s\\S])))[A-Za-z_][A-Za-z0-9_-]*(?:\\.(?!(?:__proto__|prototype|constructor)(?:\\.|(?![\\s\\S])))[A-Za-z_][A-Za-z0-9_-]*)*(?![\\s\\S])"
+    }
+  }
+}

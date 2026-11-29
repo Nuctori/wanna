@@ -1,0 +1,18 @@
+// 意图及工程证据由本项目的 wanna 检查，不是 README 注释。
+decision core in @file.p7372632f636c692e7473 {
+  why "让 agent 知道意图、缺证与违规的区别，并让维护者保留接管能力。";
+  require observable_contract: "核心验收向量必须通过：意图债不阻断，范围不符与过期回执不证成，只有可信反例产生违反，输入或基线故障不得假绿。";
+  require evidence_current: "交付的 CLI 必须有绑定到当前项目输入的成功验收回执。";
+  open adapter_strategy: "宿主符号适配器按目标仓库需要选择。";
+  source spec(@spec.self);
+}
+warrant delivery in @file.p7372632f636c692e7473 {
+  conclude @core.evidence_current;
+  from [@core.observable_contract];
+  basis review(@review.release);
+}
+evidence regression for @core.observable_contract {
+  kind test;
+  subject @file.p7372632f636c692e7473;
+  via @test.self;
+}

@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Change",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "project",
+    "base",
+    "head",
+    "changedSubjects",
+    "choices"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "project": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "base": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "head": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "changedSubjects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ref"
+      }
+    },
+    "choices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "subject",
+          "alternatives",
+          "impact",
+          "origin"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/ref"
+          },
+          "subject": {
+            "$ref": "#/$defs/ref"
+          },
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "impact": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "confirmed"
+            ]
+          },
+          "material": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "type": {
+      "const": "Change"
+    }
+  },
+  "$defs": {
+    "ref": {
+      "type": "string",
+      "pattern": "^@(?!(?:__proto__|prototype|constructor)(?:\\.|(?![\\s\\S])))[A-Za-z_][A-Za-z0-9_-]*(?:\\.(?!(?:__proto__|prototype|constructor)(?:\\.|(?![\\s\\S])))[A-Za-z_][A-Za-z0-9_-]*)*(?![\\s\\S])"
+    }
+  }
+}

@@ -1,0 +1,274 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Policy",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "type": {
+      "const": "Policy"
+    },
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "project": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "sources": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/ref",
+        "not": {
+          "enum": [
+            "__proto__",
+            "prototype",
+            "constructor"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "scope"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "answer",
+              "spec",
+              "policy"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "providers": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "\\S",
+        "not": {
+          "enum": [
+            "__proto__",
+            "prototype",
+            "constructor"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "via",
+          "kinds",
+          "scopes",
+          "inputs"
+        ],
+        "properties": {
+          "via": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ref"
+            }
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "proof",
+                "test",
+                "observation",
+                "acceptance"
+              ]
+            }
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ref"
+            }
+          }
+        }
+      }
+    },
+    "bases": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/ref",
+        "not": {
+          "enum": [
+            "__proto__",
+            "prototype",
+            "constructor"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "scope",
+          "digest"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "rule",
+              "review"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "claims": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/ref",
+        "not": {
+          "enum": [
+            "__proto__",
+            "prototype",
+            "constructor"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scope"
+        ],
+        "properties": {
+          "scope": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ref"
+        },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "severity": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "E001",
+          "E002",
+          "W100",
+          "W110",
+          "W200",
+          "W210",
+          "W300",
+          "W400"
+        ],
+        "not": {
+          "enum": [
+            "__proto__",
+            "prototype",
+            "constructor"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "string",
+        "enum": [
+          "info",
+          "warning",
+          "error"
+        ]
+      }
+    },
+    "trustedEdgeOrigins": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "risk": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "\\S",
+        "not": {
+          "enum": [
+            "__proto__",
+            "prototype",
+            "constructor"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "receiptKeys": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "\\S",
+        "not": {
+          "enum": [
+            "__proto__",
+            "prototype",
+            "constructor"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 1024,
+        "pattern": "^-----BEGIN PUBLIC KEY-----\\r?\\n(?:[A-Za-z0-9+/]+\\r?\\n)*[A-Za-z0-9+/]+={0,2}\\r?\\n-----END PUBLIC KEY-----(?:\\r?\\n)?(?![\\s\\S])",
+        "description": "A single SPKI PEM public key. The runtime decoder additionally verifies that its algorithm is Ed25519."
+      }
+    }
+  },
+  "$defs": {
+    "ref": {
+      "type": "string",
+      "pattern": "^@(?!(?:__proto__|prototype|constructor)(?:\\.|(?![\\s\\S])))[A-Za-z_][A-Za-z0-9_-]*(?:\\.(?!(?:__proto__|prototype|constructor)(?:\\.|(?![\\s\\S])))[A-Za-z_][A-Za-z0-9_-]*)*(?![\\s\\S])"
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "wanna-intent",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "Deterministic intent and assurance checker for coding agents",
+  "type": "module",
+  "bin": {
+    "wanna": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist",
+    "schemas",
+    "README.md",
+    "DESIGN.md",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/stage-parser.mjs",
+    "test": "npm run build && node --test",
+    "selfcheck": "npm run build && node scripts/selfcheck.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "@vscode/tree-sitter-wasm": "0.3.1",
+    "typescript": "5.9.3"
+  }
+}

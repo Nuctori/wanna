@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "project",
+    "revision",
+    "scopes",
+    "subjects",
+    "edges",
+    "capabilities"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "project": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "subjects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "scope",
+          "digest"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/ref"
+          },
+          "kind": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "scope": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "path": {"type":"string","pattern":"\\S"},
+          "name": {"type":"string","pattern":"\\S"},
+          "qualifiedName": {"type":"string","pattern":"\\S"},
+          "language": {"type":"string","pattern":"\\S"},
+          "line": {"type":"integer","minimum":1,"maximum":9007199254740991},
+          "column": {"type":"integer","minimum":1,"maximum":9007199254740991}
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "kind",
+          "origin"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "#/$defs/ref"
+          },
+          "to": {
+            "$ref": "#/$defs/ref"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "owns",
+              "implements",
+              "calls"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scope",
+          "coverage"
+        ],
+        "properties": {
+          "scope": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "coverage": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "partial",
+              "unknown"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "if": {
+          "properties": {
+            "coverage": {
+              "type": "string",
+              "enum": [
+                "partial",
+                "unknown"
+              ]
+            }
+          },
+          "required": [
+            "coverage"
+          ]
+        },
+        "then": {
+          "required": [
+            "reason"
+          ]
+        }
+      }
+    },
+    "type": {
+      "const": "Snapshot"
+    }
+  },
+  "$defs": {
+    "ref": {
+      "type": "string",
+      "pattern": "^@(?!(?:__proto__|prototype|constructor)(?:\\.|(?![\\s\\S])))[A-Za-z_][A-Za-z0-9_-]*(?:\\.(?!(?:__proto__|prototype|constructor)(?:\\.|(?![\\s\\S])))[A-Za-z_][A-Za-z0-9_-]*)*(?![\\s\\S])"
+    }
+  }
+}
