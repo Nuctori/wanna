@@ -49,6 +49,15 @@ test('protected baseline is loaded from the selected Git commit, never candidate
  assert.equal(has(call(s.current,2,'check','--base',base,'--protected-base','--receipts','.wanna/run.jsonl'),'E002'),true);
  assert.equal(has(call(s.current,2,'check','--base','missing-base','--protected-base'),'E001'),true);
 });
+test('protected baseline and change detection work from a nested project',t=>{
+ const s=setup(t);const parent=join(s.current,'..');
+ const g=(...a)=>{const r=spawnSync('git',['-C',parent,...a],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);return r.stdout.trim();};
+ g('init');g('add','candidate');g('-c','user.name=wanna-test','-c','user.email=wanna@example.invalid','commit','-m','nested baseline');
+ writeFileSync(join(s.current,'app.js'),'modified');
+ const report=call(s.current,0,'check','--base','HEAD','--protected-base');
+ assert.ok(report.subjects.find(x=>x.path==='app.js').affected);
+ assert.ok(has(report,'W300'));
+});
 test('signed evidence is accepted, unsigned evidence and stale receipts cannot close the obligation',t=>{
  const s=setup(t);s.writeReceipt();assert.equal(has(s.check(0),'W300'),false);
  s.writeReceipt({},false);let report=s.check(0);assert.equal(has(report,'W300'),true);assert.equal(has(report,'W100'),true);

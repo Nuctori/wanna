@@ -29,6 +29,7 @@ export function loadDeclarations(root:string){
  if(names.length>500)throw new InputError('too many declaration files');let size=0;return names.flatMap(n=>{const path='.wanna/'+n;const text=readInput(root,path);size+=text.length;if(size>4*1024*1024)throw new InputError('declarations exceed size limit');return parse(text,path);});
 }
 export function git(root:string,args:string[]){return execFileSync('git',['-C',root,...args],{maxBuffer:16*1024*1024,stdio:['ignore','pipe','pipe'],windowsHide:true,timeout:15000,env:{...process.env,GIT_ALLOW_PROTOCOL:' ',GIT_NO_LAZY_FETCH:'1',GIT_OPTIONAL_LOCKS:'0',GIT_NO_REPLACE_OBJECTS:'1',GIT_TERMINAL_PROMPT:'0'}});}
+export function gitPrefix(root:string){const p=utf8(git(root,['rev-parse','--show-prefix'])).replace(/\r?\n$/,'');if(p&&(!p.endsWith('/')||p.startsWith('/')||p.slice(0,-1).split('/').some(segment=>!segment||segment==='.'||segment==='..')))throw new InputError('invalid Git worktree prefix');return p;}
 function gitRoot(root:string){try{return rootPath(utf8(git(root,['rev-parse','--show-toplevel'])).trimEnd());}catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT'||(error as {status?:number}).status===128)return undefined;throw error;}}
 function isExcluded(path:string){return path.split('/').some(p=>excluded.has(p));}
 function files(root:string, prune:(path:string)=>boolean=()=>false){
@@ -47,7 +48,7 @@ export function gitChange(root:string,snapshot:Snapshot,base:string):Change|unde
  if(!/^[a-zA-Z0-9][a-zA-Z0-9._/@^~{}-]{0,199}$/.test(base))throw new InputError('invalid git base');const top=gitRoot(root);if(!top)return undefined;
  let commit:string;try{commit=utf8(git(root,['rev-parse','--verify','--end-of-options',base+'^{commit}'])).trim();}catch(error){if((error as {status?:number}).status===128)return undefined;throw error;}
  if(!/^[a-f0-9]{40,64}$/.test(commit))throw new InputError('invalid git object id');
- const prefix=relative(top,root).split(sep).join('/');const local=(p:string)=>prefix?(p.startsWith(prefix+'/')?p.slice(prefix.length+1):''):p;
+ const prefix=gitPrefix(root);const local=(p:string)=>prefix?(p.startsWith(prefix)?p.slice(prefix.length):''):p;
  const paths=utf8(git(root,['diff','--name-only','--no-renames','--no-ext-diff','-z',commit,'--','.'])).split('\0').map(local).filter(p=>p&&!isExcluded(p));
  const newPaths=utf8(git(root,['ls-files','--others','--exclude-standard','-z','--','.'])).split('\0').filter(p=>p&&!isExcluded(p));
  const changedPaths=new Set([...paths,...newPaths]);

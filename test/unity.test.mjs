@@ -26,6 +26,10 @@ test('Unity root is discovered and rewired serialized events change the static o
   const result=scan();assert.equal(result.unity.events.length,0);assert.equal(result.diagnostics.some(d=>d.reason==='unity_event_unverified'),warning);
  }
  write('MissingMethod');const missing=scan();assert.equal(missing.unity.events[0].binding,'unverified');assert.ok(missing.diagnostics.some(d=>d.code==='W100'&&d.reason==='unity_event_unverified'));
+ writeFileSync(prefab,'\ufeff%YAML 1.1\n--- !u!114 &40\nMonoBehaviour:\n  m_PersistentCalls:\n    m_Calls:\n    - m_MethodName: Other\n\n      m_Target: {fileID: 55}\n      m_CallState: 1\n      m_TargetAssemblyTypeName: UI.Panel, Game\n    - m_Target: {fileID: 56}\n      m_TargetAssemblyTypeName: UI.Panel, Game\n      m_MethodName: CompleteQuest\n      m_CallState: 2\n');
+ const events=scan().unity.events;assert.deepEqual(events.map(e=>[e.method,e.callState,e.line]),[['Other',1,6],['CompleteQuest',2,13]]);
+ for(let i=0;i<300;i++)mkdirSync(join(root,'repos','Library',`${i}`),{recursive:true});
+ assert.equal(scan().unity.root,'repos/game');
  mkdirSync(join(root,'deeper','nest','candidate'),{recursive:true});
  assert.ok(scan().diagnostics.some(d=>d.reason==='unity_search_depth'));
  const second=join(root,'repos','another');mkdirSync(join(second,'Assets'),{recursive:true});mkdirSync(join(second,'ProjectSettings'));writeFileSync(join(second,'ProjectSettings','ProjectVersion.txt'),'version');

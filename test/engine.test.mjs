@@ -24,7 +24,7 @@ const change = (choices, changedSubjects = [root]) => ({schemaVersion:'1.0',proj
 const diag = (report, code, subject) => report.diagnostics.filter(d=>d.code===code && (!subject || d.subject===subject));
 
 test('enumerates complete debt, distinguishes ownership from use, and explains stable IDs', () => {
-  const edges = [{from:root,to:lib,kind:'owns',origin:'confirmed'},{from:root,to:dep,kind:'calls',origin:'adapter'},{from:root,to:extra,kind:'owns',origin:'agent'}];
+  const edges = [{from:root,to:lib,kind:'owns',origin:'confirmed'},{from:root,to:dep,kind:'calls',origin:'confirmed'},{from:root,to:extra,kind:'owns',origin:'agent'}];
   const input = {snapshot:{...snapshot,edges},declarations:[decision(req('one'))]};
   const result = run(input);
   assert.equal(result.exitCode,0);
@@ -72,6 +72,31 @@ test('retains independent proof when an assumption fails, but never outvotes a c
   const refuted=run({declarations,receipts:[...base,receipt('goal-fail','eg',{outcome:'fail',counterexample:'outside budget'}),receipt('goal-pass','eg')]});
   assert.ok(diag(refuted,'W400','@design.goal').length);
   assert.ok(refuted.explain[diag(refuted,'W400','@design.goal')[0].id].paths.some(p=>p.includes('goal-fail')));
+});
+
+test('unapproved calls do not affect upstream roots or usage',()=>{
+ const edges=[{from:root,to:dep,kind:'calls',origin:'agent'}];
+ const result=run({snapshot:{...snapshot,edges},change:change([],[dep])});
+ assert.equal(result.subjects.find(s=>s.id===root).affected,false);
+ assert.deepEqual(result.subjects.find(s=>s.id===dep).usedBy,[]);
+});
+
+test('invalid warrants never contribute dependency edges',()=>{
+ const declarations=[decision(req('a'),req('b')),{...warrant('bad','a',['a']),basis:{kind:'rule',ref:'@rules.unapproved'}},warrant('empty','b',[],['b'])];
+ const result=run({declarations});
+ assert.ok(result.diagnostics.some(d=>d.reason==='untrusted_warrant_basis'));
+ assert.ok(result.diagnostics.some(d=>d.reason==='empty_warrant_premises'));
+ assert.ok(!result.diagnostics.some(d=>d.reason==='argument_cycle'));
+ assert.ok(result.verification.every(v=>!v.prerequisites.length));
+});
+
+test('subject-scoped warrant needs an ownership relationship to the claim root',()=>{
+ const declarations=[decision(req('a'),req('b')),{...warrant('wrong','a',['b']),scope:lib},evidence('support','b')];
+ const receipts=[receipt('current','support')];
+ const result=run({declarations,receipts});
+ assert.ok(diag(result,'W300','@design.a').some(d=>d.reason==='warrant_scope_mismatch'));
+ const trusted=run({declarations,receipts,snapshot:{...snapshot,edges:[{from:root,to:lib,kind:'owns',origin:'confirmed'}]}});
+ assert.equal(diag(trusted,'W300','@design.a').length,0);
 });
 
 test('filters providers and validates scope, subject, current digests, and required dependency inputs', () => {

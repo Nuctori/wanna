@@ -31,23 +31,33 @@ export function observeUnity(root:string,snapshot:Snapshot){
   if(!/^%YAML\b/u.test(text)){note('unity_asset_format','Unity asset is not supported text serialization');continue;}
   if(digest(text)!==file.digest&&digest('\ufeff'+text)!==file.digest){note('unity_asset_changed','Unity asset changed since inventory');continue;}
   const lines=text.split(/\r?\n/u);
-  let block='',eventIndex=0,inCalls=false,indent=0,persistent=false,unresolved=0;
+  let block='',eventIndex=0,inCalls=false,indent=0,itemIndent:number|undefined,persistent=false,unresolved=0;
   for(const [i,line] of lines.entries()){
    const document=/^--- !u!\d+ &(-?\d+)/.exec(line);if(document){block=document[1];eventIndex=0;inCalls=persistent=false;continue;}
    if(/^\s*m_PersistentCalls:\s*$/.test(line)){persistent=true;continue;}
-   const calls=/^(\s*)m_Calls:\s*(.*)$/.exec(line);if(persistent&&calls){persistent=false;const value=calls[2].trim();inCalls=!value||value.startsWith('#');indent=calls[1].length;if(!/^\[\s*\]\s*(?:#.*)?$/.test(value))unresolved++;continue;}
-   const target=/^(\s*)- m_Target:\s*\{([^}]*)\}/.exec(line);
-   const fileId=target&&/(?:^|,)\s*fileID:\s*(-?\d+)\s*(?:,|$)/.exec(target[2])?.[1];
-   if(inCalls&&target&&target[1].length>=indent){
-    const type=/^\s*m_TargetAssemblyTypeName:\s*(.*)$/.exec(lines[i+1]??'')?.[1]?.trim();
-    const method=/^\s*m_MethodName:\s*([\p{L}_][\p{L}\p{N}_.]*)\s*$/u.exec(lines[i+2]??'')?.[1];
-    const state=lines.slice(i+3,i+18).map(l=>/^\s*m_CallState:\s*(\d+)\s*$/.exec(l)).find(Boolean);
+   const calls=/^(\s*)m_Calls:\s*(.*)$/.exec(line);if(persistent&&calls){persistent=false;const value=calls[2].trim();inCalls=!value||value.startsWith('#');indent=calls[1].length;itemIndent=undefined;if(!/^\[\s*\]\s*(?:#.*)?$/.test(value))unresolved++;continue;}
+   const item=/^( *)- (.*)$/.exec(line);
+   if(inCalls&&item&&item[1].length>=indent&&(itemIndent===undefined||item[1].length===itemIndent)){
+    itemIndent=item[1].length;
+    const fields=new Map<string,{value:string;line:number}>();let duplicate=false;
+    const field=(value:string,line:number)=>{const m=/^(m_Target|m_TargetAssemblyTypeName|m_MethodName|m_CallState):\s*(.*?)\s*$/.exec(value);if(m){if(fields.has(m[1]))duplicate=true;fields.set(m[1],{value:m[2],line});}};
+    field(item[2],i+1);
+    for(let j=i+1;j<lines.length;j++){
+     const child=lines[j];if(!child.trim()||child.trimStart().startsWith('#'))continue;
+     const column=child.search(/\S/);if(column<=itemIndent)break;
+     if(column===itemIndent+2)field(child.slice(column),j+1);
+    }
     const id='@unity.e'+digest(JSON.stringify([file.path,block,eventIndex++]));
-    if(!method||!type||!fileId||fileId==='0')continue;
-    const targetGuid=/\bguid:\s*([a-f0-9]{32})\b/i.exec(line)?.[1];
-    const observed={path:file.path,method,targetType:type,targetFileId:fileId,...(targetGuid?{targetGuid}:{}),...(state?{callState:Number(state[1])}:{})};
-    events.push({id,...observed,line:i+3,digest:digest(JSON.stringify(observed)),evidence:'static',binding:'unverified'});
-   }else if(inCalls&&line.trim()&&line.search(/\S/)<=indent&&!line.trimStart().startsWith('- '))inCalls=false;
+    const target=/^\{([^}]*)\}$/.exec(fields.get('m_Target')?.value??'')?.[1];
+    const fileId=target&&/(?:^|,)\s*fileID:\s*(-?\d+)\s*(?:,|$)/.exec(target)?.[1];
+    const type=fields.get('m_TargetAssemblyTypeName')?.value;
+    const method=fields.get('m_MethodName');
+    const state=fields.get('m_CallState')?.value;
+    if(duplicate||!method||!(/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(method.value))||!type||!fileId||fileId==='0'||(state!==undefined&&!/^\d$/.test(state)))continue;
+    const targetGuid=/\bguid:\s*([a-f0-9]{32})\b/i.exec(target??'')?.[1];
+    const observed={path:file.path,method:method.value,targetType:type,targetFileId:fileId,...(targetGuid?{targetGuid}:{}),...(state!==undefined?{callState:Number(state)}:{})};
+    events.push({id,...observed,line:method.line,digest:digest(JSON.stringify(observed)),evidence:'static',binding:'unverified'});
+   }else if(inCalls&&line.trim()&&!line.trimStart().startsWith('#')&&line.search(/\S/)<=indent&&!item)inCalls=false;
   }
   if(unresolved)note('unity_event_unverified',`${unresolved} serialized call(s) were observed but target component identity and Unity binding were not verified.`);
  }
