@@ -73,11 +73,19 @@ export function summarizeImpact(report:EvaluationReport,changed:string[],before:
   for(const next of dependency.get(claim)??[]){let nextSources=targets.get(next);if(!nextSources){nextSources=new Set();targets.set(next,nextSources);}const size=nextSources.size;for(const id of sources)nextSources.add(id);if(size!==nextSources.size)queue.push(next);}
  }
  const openChecks=report.diagnostics.filter(d=>d.code==='W300'&&targets.has(d.subject)).map(d=>({claim:d.subject,reason:d.reason,diagnostic:d.id,changedSubjects:[...targets.get(d.subject)!].sort(sort),checks:[...(localChecks.get(d.subject)??[])].sort(sort),nextAction:d.nextAction}));
+ const affected=new Set(report.subjects.filter(s=>s.affected||changedSet.has(s.id)).map(s=>s.id));
+ const affectedClaims=new Set(report.verification.filter(v=>affected.has(v.root)).map(v=>v.claim));
+ const findings=report.diagnostics.filter(d=>{
+  if(d.code==='W200')return affected.has(d.subject);
+  if(d.code!=='W210'&&d.code!=='W400')return false;
+  if(targets.has(d.subject)||d.refs.some(ref=>targets.has(ref)))return true;
+  return [d.subject,...d.refs].some(id=>affectedClaims.has(id));
+ });
  const previous=map(before?.unity?.events??[]), current=map(after.unity?.events??[]);
  const observations=before?[...new Set([...previous.keys(),...current.keys()])].sort(sort).flatMap(id=>{
   const old=previous.get(id), now=current.get(id);if(old?.digest===now?.digest)return [];
   return [{id,evidence:'static' as const,change:!old?'newly_observed':!now?'not_observed':'changed',before:old??null,after:now??null,checks:[...(checksBySubject.get(id)??[])].sort(sort)}];
  }):[];
  const paths=[...new Set([...(before?.subjects??[]),...after.subjects].filter(s=>s.path&&changedSet.has(s.id)).map(s=>s.path!))].sort(sort);
- return {schemaVersion:'1.0',project:after.project,baseline:before?.revision??null,revision:after.revision,status,source,coverage:{before:before?.coverage??null,after:after.coverage},changedCount:status==='unavailable'?null:changed.length,changedPathCount:paths.length,changedPaths:paths.slice(0,50),observations,openChecks};
+ return {schemaVersion:'1.0',project:after.project,baseline:before?.revision??null,revision:after.revision,status,source,coverage:{before:before?.coverage??null,after:after.coverage},changedCount:status==='unavailable'?null:changed.length,changedPathCount:paths.length,changedPaths:paths.slice(0,50),observations,openChecks,findings};
 }

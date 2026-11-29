@@ -18,6 +18,13 @@ test('zero-config scan accounts for debt, without blocking',async t=>{
  const root=await fixture(t);const a=report(run(root,'scan'),0);assert.equal(a.coverage.discovered,1);assert.ok(a.diagnostics.some(d=>d.code==='W110'));
  assert.deepEqual(a,report(run(root,'scan'),0));
 });
+test('unknown explanation and mutually exclusive baselines return structured input errors',async t=>{
+  const root=await fixture(t);
+  const unknown=report(run(root,'explain','W300-nonexistent'),2);
+  assert.equal(unknown.diagnostics[0].code,'E001');assert.match(unknown.diagnostics[0].facts[0],/diagnostic not found/);
+  const conflict=report(run(root,'check','--base','HEAD','--protected-base','--baseline-dir','unused'),2);
+  assert.equal(conflict.diagnostics[0].code,'E001');assert.match(conflict.diagnostics[0].facts[0],/excludes --baseline-dir/);
+});
 test('bad declaration fails closed',async t=>{
  const root=await fixture(t);await mkdir(join(root,'.wanna'));await writeFile(join(root,'.wanna','bad.war'),'decision broken {');const a=report(run(root,'check'),2);assert.ok(a.diagnostics.some(d=>d.code.startsWith('E0')));
 });

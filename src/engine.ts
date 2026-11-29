@@ -12,7 +12,7 @@ export interface EvaluationReport {
   subjects:SubjectRow[];
   roots:RootRow[];
   explain:Record<string,Explanation>;
-  verification: {claim:string;bindings:{subjects:string[];check:string}[];prerequisites:string[]}[];
+  verification: {claim:string;root:string;bindings:{subjects:string[];check:string}[];prerequisites:string[]}[];
 }
 
 type Claim = {decision:Decision;root:Subject;scope:string};
@@ -124,9 +124,10 @@ export function evaluate(input:EvaluationInput):EvaluationReport {
       invalid('unknown_edge_endpoint',edge.from,[edge.to]);
       continue;
     }
+    if (!trustedOrigins.has(edge.origin)) continue;
     if (edge.kind==='calls') {
       append(calls,edge.from,edge.to); append(calledBy,edge.to,edge.from); append(upstream,edge.to,edge.from);
-    } else if (trustedOrigins.has(edge.origin)) {
+    } else {
       append(owns,edge.from,edge.to); append(ownedBy,edge.to,edge.from); append(upstream,edge.to,edge.from);
     }
   }
@@ -209,12 +210,14 @@ export function evaluate(input:EvaluationInput):EvaluationReport {
       if (claimOk && subjectOk && viaOk) append(evidenceByClaim,decl.claim,decl);
     } else if (decl.kind==='warrant') {
       const targetOk=requireRef(decl.conclude,id), basis=get(policy.bases,decl.basis.ref);
-      if (!subjects.has(decl.scope) && !scopes.has(decl.scope)) invalid('unknown_warrant_scope',id,[decl.scope]);
+      const scopeOk=subjects.has(decl.scope)||scopes.has(decl.scope);
+      if (!scopeOk) invalid('unknown_warrant_scope',id,[decl.scope]);
       if (!basis || basis.kind!==decl.basis.kind) invalid('untrusted_warrant_basis',id,[decl.basis.ref]);
       if (!decl.from.length) invalid('empty_warrant_premises',id);
-      const deps=sorted([...decl.from,...decl.assuming]).filter(dep=>requireRef(dep,id));
-      if (!targetOk) continue;
-      if (basis?.kind===decl.basis.kind) append(rules,decl.conclude,decl);
+      const refs=sorted([...decl.from,...decl.assuming]);
+      const deps=refs.filter(dep=>requireRef(dep,id));
+      if (!targetOk||!scopeOk||basis?.kind!==decl.basis.kind||!decl.from.length||deps.length!==refs.length) continue;
+      append(rules,decl.conclude,decl);
       const merged=prerequisites.get(decl.conclude) ?? new Set<string>();
       for (const dep of deps) if (!merged.has(dep)) { merged.add(dep); append(dependents,dep,decl.conclude); }
       prerequisites.set(decl.conclude,merged);
@@ -278,6 +281,13 @@ export function evaluate(input:EvaluationInput):EvaluationReport {
   }
 
   const supported=new Set<string>(), refuted=new Set<string>();
+  const warrantOwners=new Map<string,Set<string>>();
+  function inWarrantScope(scope:string,root:string){
+    if(!subjects.has(scope))return true;
+    let owners=warrantOwners.get(scope);
+    if(!owners){owners=reachable([scope],ownedBy);warrantOwners.set(scope,owners);}
+    return owners.has(root);
+  }
   const basisPaths=new Map<string,Path>(), counterexamplePaths=new Map<string,Path[]>(), gapPaths=new Map<string,Path>();
   const gapPriority=['dependency_missing','stale_input','scope_mismatch','subject_mismatch','no_counterexample','inconclusive_receipt','duplicate_input','untrusted_provider','assumption_unmet','premise_unmet','warrant_scope_mismatch','missing_receipt','missing_evidence'];
   for (const id of order) {
@@ -307,7 +317,7 @@ export function evaluate(input:EvaluationInput):EvaluationReport {
       const source=ref(warrant), graphScope=subjects.get(warrant.scope)?.scope ?? warrant.scope;
       const basis=get(policy.bases,warrant.basis.ref)!;
       const deps=sorted([...warrant.from,...warrant.assuming]);
-      if (graphScope!==claim.scope || basis.scope!==claim.scope || deps.some(dep=>claims.get(dep)?.scope!==claim.scope)) {
+      if (graphScope!==claim.scope || basis.scope!==claim.scope || !inWarrantScope(warrant.scope,claim.root.id) || deps.some(dep=>claims.get(dep)?.scope!==claim.scope)) {
         gaps.push({reason:'warrant_scope_mismatch',source,missing:[claim.scope],path:[id,source,warrant.basis.ref,...deps],facts:[]});
         continue;
       }
@@ -319,7 +329,7 @@ export function evaluate(input:EvaluationInput):EvaluationReport {
         }
       } else goodPaths.push([id,source,warrant.basis.ref,...deps]);
     }
-    if (goodPaths.length) {
+    if (goodPaths.length && !refuted.has(id)) {
       supported.add(id);
       basisPaths.set(id,goodPaths.sort((a,b)=>compare(JSON.stringify(a),JSON.stringify(b)))[0]);
     }
@@ -396,7 +406,7 @@ export function evaluate(input:EvaluationInput):EvaluationReport {
   for(const provider of Object.values(policy.providers??{}))for(const via of provider.via)append(providersByVia,via,provider);
   const verification=sorted(claims.keys()).map(claim=>{
     const model=claims.get(claim)!;const evidence=evidenceByClaim.get(claim)??[];
-    return {claim,bindings:evidence.map(e=>({check:e.via,subjects:sorted([e.subject,...(providersByVia.get(e.via)??[]).filter(p=>p.kinds.includes(e.method)&&p.scopes.includes(model.scope)).flatMap(p=>p.inputs)])})),prerequisites:sorted(prerequisites.get(claim)??[])};
+    return {claim,root:model.root.id,bindings:evidence.map(e=>({check:e.via,subjects:sorted([e.subject,...(providersByVia.get(e.via)??[]).filter(p=>p.kinds.includes(e.method)&&p.scopes.includes(model.scope)).flatMap(p=>p.inputs)])})),prerequisites:sorted(prerequisites.get(claim)??[])};
   });
   return {exitCode,diagnostics,coverage,subjects:subjectRows,roots,explain,verification};
 }
