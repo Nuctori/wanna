@@ -8,7 +8,7 @@ import {parse} from './parser.js';
 import {decodeChange,decodePolicy,decodeSnapshot} from './protocol.js';
 import {importReceipts} from './trust.js';
 import {InputError,type Declaration,type Diagnostic} from './types.js';
-import {digest,git,gitChange,json,loadDeclarations,readBytes,readInput,readOptional,rootPath,snapshotFiles,sort,utf8} from './workspace.js';
+import {digest,git,gitChange,gitPrefix,json,loadDeclarations,readBytes,readInput,readOptional,rootPath,snapshotFiles,sort,utf8} from './workspace.js';
 
 const usage=`wanna 1.0.0 — intent and assurance checker
 Usage: wanna scan|check|explain [diagnostic-id] [options]
@@ -38,9 +38,10 @@ function auxiliary(project:string,code:'E001'|'W100',reason:string,fact:string):
  return{id:code+'-'+digest(JSON.stringify([project,code,reason])).slice(0,24),code,reason,severity:code==='E001'?'error':'warning',subject:'@workspace.root',refs:[],facts:[fact],missing:[],nextAction:code==='E001'?'Correct the input and rerun.':'Check input provenance and retry.',askUser:false};
 }
 function readProtected(root:string,commit:string){
- const top=rootPath(utf8(git(root,['rev-parse','--show-toplevel'])).trimEnd());const dir=relative(top,root).split(sep).join('/');if(dir==='..'||dir.startsWith('../'))throw new InputError('root outside baseline repository');
- const folder=(dir?dir+'/':'')+'.wanna';const contents=utf8(git(top,['ls-tree','-rz',commit,'--',folder+'/'])).split('\0').filter(Boolean);
- const texts=new Map<string,string>();for(const line of contents){const m=/^(100644|100755) blob ([a-f0-9]{40,64})\t(.+)$/u.exec(line);if(!m)throw new InputError('invalid protected .wanna tree entry');const name=m[3].slice(folder.length+1);if(!name.includes('/')&&(name.endsWith('.war')||name==='policy.json'))texts.set(name,utf8(git(top,['cat-file','blob',m[2]])));}
+ // Use Git's repository-relative prefix, not two independently resolved
+ // absolute paths (Windows worktree aliases can spell those differently).
+ const folder=gitPrefix(root)+'.wanna';const contents=utf8(git(root,['--literal-pathspecs','ls-tree','--full-tree','-rz',commit,'--',folder+'/'])).split('\0').filter(Boolean);
+ const texts=new Map<string,string>();for(const line of contents){const m=/^(100644|100755) blob ([a-f0-9]{40,64})\t(.+)$/u.exec(line);if(!m)throw new InputError('invalid protected .wanna tree entry');const name=m[3].slice(folder.length+1);if(!name.includes('/')&&(name.endsWith('.war')||name==='policy.json'))texts.set(name,utf8(git(root,['cat-file','blob',m[2]])));}
  if(!texts.has('policy.json'))throw new InputError('protected base lacks .wanna/policy.json');
  const declarations=[...texts].filter(([name])=>name.endsWith('.war')).sort(([a],[b])=>sort(a,b)).flatMap(([name,text])=>parse(text,folder+'/'+name));return{policyText:texts.get('policy.json')!,declarations};
 }
