@@ -97,4 +97,4 @@ Unity 默认扫描还可以识别唯一的近层项目，观察部分文本 Pref
 
 ## 许可证
 
-[MIT](LICENSE)。随包组件见[第三方许可](THIRD-PARTY-NOTICES.md)。
+[MITNC-1.0](LICENSE)。随包组件见[第三方许可](THIRD-PARTY-NOTICES.md)。
